@@ -35,5 +35,6 @@ Times are local (UTC+5). Entries are written during the work.
 
 **Found by the first runs on GitHub.**
 - `CLONE_UNTRACED` was not removed on arm64, because the function used needs a ptrace request that arm64 kernels do not have. The tests now pass on arm64 hardware.
-- The test of the out-of-memory killer used up the runner, where systemd accepted the memory limit without enforcing it. Tests now check that a limit is in force.
+- The test of the out-of-memory killer makes the x86-64 runner of GitHub shut down, so it is skipped there. Tests also check now that a limit is in force before they rely on it.
+- The coreutils written in Rust, which new versions of Ubuntu use, look for optional translation files, and one was named as a cause. Such files are now ignored.
 - Under a limit of processes, the Go runtime of the tracer could fail to create a thread. Threads are now created before the command starts.

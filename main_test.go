@@ -102,6 +102,9 @@ func play(role string, args []string) {
 		prog := unix.SockFprog{Len: uint16(len(filter)), Filter: &filter[0]}
 		_, _, _ = unix.RawSyscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&prog)))
 		_ = unix.Uname(new(unix.Utsname))
+	case "mkdir": // some versions of the command look first and never make the call
+		fmt.Fprintln(os.Stderr, os.Mkdir(args[0], 0o755))
+		os.Exit(1)
 	case "quiet":
 		_, _ = os.Open(args[0])
 		os.Exit(3)

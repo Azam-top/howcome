@@ -247,7 +247,7 @@ func noise(c *tracer.Call) bool {
 		return false
 	}
 	switch p := c.Path; {
-	case strings.HasPrefix(p, "/etc/ld.so."), strings.HasSuffix(p, ".mo"), strings.Contains(p, "/locale/"),
+	case strings.HasPrefix(p, "/etc/ld.so."), strings.HasSuffix(p, ".mo"), strings.Contains(p, "/locale/"), strings.Contains(p, "/locales/"),
 		strings.Contains(p, "gconv"), strings.Contains(p, "glibc-hwcaps"), strings.HasSuffix(p, "/locale-archive"),
 		strings.HasPrefix(p, "/sys/"), strings.HasPrefix(p, "/proc/"), strings.Contains(p, "__pycache__"),
 		strings.HasSuffix(p, "pyvenv.cfg"), strings.HasPrefix(p, "/etc/localtime"), strings.HasPrefix(p, "/usr/share/zoneinfo"):

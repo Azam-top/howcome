@@ -48,7 +48,6 @@ func TestPaths(t *testing.T) {
 		{"touch fixed/new", "permission-denied", false, []string{"write access to the directory " + dir + "/fixed"}},
 		{"mkdir fixed/new", "permission-denied", false, []string{"write access to the directory"}},
 		{"tar cf fixed/x.tar file", "permission-denied", false, []string{"write access to the directory"}},
-		{"mkdir file", "already-exists", true, []string{"already a regular file"}},
 		{"rmdir .", "", true, nil},
 		{"rmdir closed/..", "", false, nil},
 		{"rm /etc/passwd </dev/null", "permission-denied", false, []string{"/etc"}},
@@ -69,6 +68,12 @@ func TestPaths(t *testing.T) {
 			expect(t, rep, c.code, "matched", c.words...)
 		})
 	}
+}
+
+func TestAlreadyExists(t *testing.T) {
+	t.Parallel()
+	file := create(t, filepath.Join(t.TempDir(), "file"), "", 0o644)
+	expect(t, diagnosis(t, role("mkdir", file)), "already-exists", "matched", "already a regular file")
 }
 
 func TestStarting(t *testing.T) {
@@ -374,6 +379,9 @@ func TestSignals(t *testing.T) {
 		}
 	})
 	t.Run("memory limit", func(t *testing.T) {
+		if os.Getenv("GITHUB_ACTIONS") != "" {
+			t.Skip("the runner of GitHub shuts down when anything on it runs out of memory")
+		}
 		scope := controlGroup(t, "memory.max", "31457280", "-p", "MemoryMax=30M", "-p", "MemorySwapMax=0")
 		// The second limit protects the machine if the first should not work.
 		cmd := exec.Command("systemd-run", append(scope, "sh", "-c", `ulimit -v 2000000; exec "$@"`, "sh", binary, "--json", "tail", "/dev/zero")...)

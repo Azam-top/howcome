@@ -92,6 +92,19 @@ func TestClean(t *testing.T) {
 	}
 }
 
+func TestNoise(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/usr/share/locale/de/LC_MESSAGES/libc.mo":     true,
+		"/usr/share/coreutils/locales/false/en-US.ftl": true,
+		"/etc/ld.so.preload":                           true,
+		"/srv/app/config.yml":                          false,
+	} {
+		if noise(open(path, unix.ENOENT)) != want {
+			t.Error(path)
+		}
+	}
+}
+
 func FuzzLine(f *testing.F) {
 	f.Add("cat: /x/a: Permission denied", "/x/a")
 	f.Add("a.", "a")
