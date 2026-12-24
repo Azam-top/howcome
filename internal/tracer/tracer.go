@@ -464,6 +464,9 @@ func (t *tracer) failed(th *thread, c *inflight, errno unix.Errno) {
 	if def.flags != 0 {
 		call.Flags = c.args[def.flags-1]
 	}
+	if def.name == "creat" { // defined as open with these flags
+		call.Flags = unix.O_CREAT | unix.O_WRONLY | unix.O_TRUNC
+	}
 	if def.fd != 0 {
 		call.FD = int(int32(c.args[def.fd-1]))
 		call.File = fdPath(p.PID, call.FD)

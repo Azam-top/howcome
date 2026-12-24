@@ -3,6 +3,7 @@
 package tracer
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,7 +74,13 @@ func detachFromTerminal() error {
 	signal.Ignore(unix.SIGINT, unix.SIGQUIT, unix.SIGTERM, unix.SIGHUP, unix.SIGTTOU, unix.SIGTTIN, unix.SIGTSTP, unix.SIGPIPE)
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	if err != nil {
-		return err
+		// An empty container image has no /dev/null. Any descriptor will do, as
+		// the tracer neither reads nor prints.
+		var w *os.File
+		if null, w, err = os.Pipe(); err != nil {
+			return err
+		}
+		w.Close()
 	}
 	defer null.Close()
 	for fd := range 3 {
@@ -196,9 +203,22 @@ func execute(command []string) error {
 	return result
 }
 
+// isBinary reports whether a file is not a script, judging like bash by
+// whether there is a zero byte near the beginning.
+func isBinary(file string) bool {
+	f, err := os.Open(file)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 80)
+	n, _ := f.Read(head)
+	return bytes.IndexByte(head[:n], 0) >= 0
+}
+
 func execFile(file string, argv, env []string) error {
 	err := syscall.Exec(file, argv, env)
-	if err == unix.ENOEXEC {
+	if err == unix.ENOEXEC && !isBinary(file) {
 		// A script without a #! line. Shells and execvp run it with sh.
 		return syscall.Exec("/bin/sh", append([]string{"/bin/sh", file}, argv[1:]...), env)
 	}

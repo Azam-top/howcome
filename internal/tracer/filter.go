@@ -17,11 +17,13 @@ const (
 )
 
 // Writes from these sizes on are taken to be data and not messages. Buffered
-// file output comes in blocks of at least 4 KiB, whereas on the standard
-// streams a program may well print a whole report of that size at once.
+// output comes in blocks of at least 4 KiB. Programs that pass data through
+// standard output mostly use 8 KiB or more, while a report printed at once may
+// be longer than 4. What goes to standard error is nearly always a message.
 const (
 	bulkToFile   = 4 << 10
-	bulkToStream = 32 << 10
+	bulkToOutput = 8 << 10
+	bulkToError  = 32 << 10
 )
 
 // The few instructions the filter is made of.
@@ -121,16 +123,19 @@ func streamCheck(d *syscallDef, terminal bool) []unix.SockFilter {
 		}
 		return []unix.SockFilter{stmt(load, arg(3)), jump(jge, size, 1, 0), trace, allow}
 	}
-	stream, other := limited(bulkToStream), []unix.SockFilter{allow}
+	other := []unix.SockFilter{allow}
 	if terminal {
 		other = limited(bulkToFile)
 	}
-	body := []unix.SockFilter{
-		stmt(load, arg(d.fd)),
-		jump(jeq, 1, 1, 0),
-		jump(jeq, 2, 0, uint8(len(stream))),
+	body := []unix.SockFilter{stmt(load, arg(d.fd))}
+	for _, s := range []struct{ fd, bulk uint32 }{{1, bulkToOutput}, {2, bulkToError}} {
+		// Every check ends the filter, so the next comparison still finds the
+		// descriptor and not a size.
+		check := limited(s.bulk)
+		body = append(body, jump(jeq, s.fd, 0, uint8(len(check))))
+		body = append(body, check...)
 	}
-	return append(append(body, stream...), other...)
+	return append(body, other...)
 }
 
 // installFilter applies the filter to the calling thread. The kernel accepts
