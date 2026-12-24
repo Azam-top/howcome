@@ -11,8 +11,8 @@ howcome (front)  ──▶  howcome (tracer)  ──▶  the command and its chi
    waits, exits           ptrace                    traced
 ```
 
-- **The front** is what the shell sees. It forwards signals and returns the exit status.
-- **The tracer** starts the command, follows it and prints the report.
+- **The front** is what the shell sees. It forwards signals, prints the report and returns the exit status.
+- **The tracer** starts the command, follows it and writes the report, which it hands to the front: by then the terminal belongs to the caller again.
 - They are separate because of background processes. The command runs with a seccomp filter that tells the kernel to stop at certain calls and ask the tracer. Such a filter cannot be removed, and without a tracer the kernel makes those calls fail. If a command leaves a daemon behind, the tracer has to stay for it, while the shell must get its prompt back. So the front leaves and the tracer remains until the last traced process ends.
 
 If the tracer dies, the kernel kills the traced processes (`PTRACE_O_EXITKILL`). A dead command is better than one whose system calls fail for no visible reason.
@@ -45,19 +45,30 @@ A printed line can be tied to a failed call in two ways:
 
 If several calls fit, one whose path appears in the line wins, then the most recent.
 
-Two details matter in practice:
+Three details matter in practice:
 
 - Many runtimes print a line in pieces, one `write` per piece, so lines are put back together per process.
-- When a program fails to start another one, the failing call is made by the short-lived child, and the message is printed by the parent. Calls made between `fork` and `exec` therefore count as the parent's too.
+- When a program fails to start another one, the failing call is made by the short-lived child, and the message is printed by the parent. Calls made between `fork` and `exec` therefore count as the parent's too, and a new child knows what its parent has tried.
+- Some facts do not last. By the time a program says "Too many open files", it may have closed them. For such errors the facts are looked up when the call fails, within a total time limit.
+
+Writes to ordinary files are not watched. If a program reports a full disk, the file systems it is writing to are checked instead.
 
 ## Choosing
 
-Only processes on the *failing chain* are considered: those that ended unsuccessfully and whose ancestors, up to the command itself, all did as well. A failure the parent recovered from is not on it. Within the chain, in this order:
+Only processes on the *failing chain* are considered: those that ended unsuccessfully and whose ancestors, up to the command itself, all did as well. A failure the parent recovered from is not on it.
+
+When a process with unsuccessful children ends, the child that counts is the last one with the same exit status, or else the last one. If nothing was found for that child, what went wrong before it is not reported: the parent had carried on. For shells this is exact, as their status is that of the last command.
+
+Among what remains, the strongest evidence wins, and then the most recent:
 
 1. a process killed by a signal that is never routine: out of memory, `SIGSEGV`, `SIGBUS`, `SIGSYS` and similar
-2. the last matched message, or a program that could not be started
-3. a call that failed shortly before the end, reported as `likely`
-4. nothing, and the report says so
+2. a printed line that states the error of a failed call, or a program that could not be started
+3. a printed line that names the file of a failed call without stating the error
+4. a routine signal
+5. a call that failed shortly before the end, reported as `likely`
+6. nothing, and the report says so
+
+A finding from a process that ended with the same status as its parent counts one step more.
 
 ## Failure behaviour
 

@@ -15,3 +15,18 @@ Times are local (UTC+5). Entries are written during the work.
 - Name checked on GitHub, PyPI, npm, crates.io, AUR, Arch packages and Homebrew: no conflicting developer tool.
 
 **Known weak points of the research.** GitHub search counts are noisy. No source measures how often a developer hits this problem.
+
+## 2026-12-24 14:17 – 14:44 First complete version
+
+**Done.** `explain`, `diagnose`, `report`, options, tests, evaluation, measurements, documentation, workflows.
+
+**Mistakes the tests found, and what was done.**
+- `SIGCONT` sent only to the front left the command stopped for ever. The front now passes it on.
+- A word in the output of `make` was taken for a file name. A line that does not state an error now has to contain a full path or a name with a dot.
+- A failure that `make` or a shell had already moved past was reported. See "Choosing" in `ARCHITECTURE.md`.
+- Looking at a named pipe blocked for ever, and the traced program with it. Only regular files are opened now.
+- In a user namespace, root was credited with power over files from outside.
+
+**Decisions.**
+- Writes of 8 KiB and more to standard output are not watched. A message inside such a block is missed.
+- `howcome` prints its own one-line error when a command cannot be started, as `env` does, and then the report.

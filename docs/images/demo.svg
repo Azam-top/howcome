@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="370" viewBox="0 0 820 370" role="img" aria-labelledby="t" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace">
+<title id="t">A node server fails because port 3000 is in use. howcome adds that python3, process 81317, has the port.</title>
+<rect width="820" height="370" rx="10" fill="#0d1117" stroke="#30363d"/><circle cx="24" cy="24" r="6" fill="#ff5f57"/><circle cx="44" cy="24" r="6" fill="#febc2e"/><circle cx="64" cy="24" r="6" fill="#28c840"/>
+<text x="24" y="66" font-size="15" fill="#e6edf3" font-weight="700" xml:space="preserve">$ howcome node server.js</text>
+<text x="24" y="89" font-size="15" fill="#8b949e" xml:space="preserve">node:events:505</text>
+<text x="24" y="112" font-size="15" fill="#8b949e" xml:space="preserve">    throw er; // Unhandled &#x27;error&#x27; event</text>
+<text x="24" y="158" font-size="15" fill="#ff7b72" xml:space="preserve">Error: listen EADDRINUSE: address already in use :::3000</text>
+<text x="24" y="181" font-size="15" fill="#8b949e" xml:space="preserve">    at Server.setupListenHandle [as _listen2] (node:net:2392:16)</text>
+<text x="24" y="204" font-size="15" fill="#8b949e" xml:space="preserve">    ... 20 more lines that do not say who has the port ...</text>
+<text x="24" y="250" font-size="15" fill="#ffffff" font-weight="700" xml:space="preserve">howcome: node could not listen on [::]:3000: the port is in use</text>
+<text x="24" y="273" font-size="15" fill="#7ee787" xml:space="preserve">  - python3 (PID 81317, user sam) has it</text>
+<text x="24" y="296" font-size="15" fill="#7ee787" xml:space="preserve">  try: Stop that program, or use another port</text>
+<text x="24" y="319" font-size="15" fill="#8b949e" xml:space="preserve">  matched: bind in process 81333 failed with EADDRINUSE, and it</text>
+<text x="24" y="342" font-size="15" fill="#8b949e" xml:space="preserve">  printed: Error: listen EADDRINUSE: address already in use :::3000</text>
+</svg>
