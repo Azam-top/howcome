@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"sync"
 
 	"github.com/Azam-top/howcome/internal/tracer"
 )
@@ -19,6 +20,7 @@ func main() {
 	// One executable plays three parts; see ARCHITECTURE.md.
 	switch os.Args[0] {
 	case tracerName:
+		reserveThreads()
 		os.Exit(traceMain(os.Args[1:]))
 	case tracer.LauncherName:
 		tracer.Launch(os.Args[1:])
@@ -35,7 +37,30 @@ func main() {
 		fmt.Println("howcome", versionText())
 		return
 	}
+	reserveThreads()
 	os.Exit(front(o))
+}
+
+// reserveThreads makes the Go runtime create the threads it may need. If it
+// needed one after the command has used up the limit of processes, which is
+// one of the failures to be explained, the runtime would give up and the
+// command would be killed.
+func reserveThreads() {
+	const n = 8
+	runtime.GOMAXPROCS(2) // the work is sequential, and this bounds the garbage collector's threads
+	var all, done sync.WaitGroup
+	all.Add(n)
+	done.Add(n)
+	for range n {
+		go func() {
+			runtime.LockOSThread() // each needs a thread of its own until all have one
+			all.Done()
+			all.Wait()
+			runtime.UnlockOSThread()
+			done.Done()
+		}()
+	}
+	done.Wait()
 }
 
 // version is set when a release is built.

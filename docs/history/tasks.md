@@ -20,5 +20,5 @@ Status of the first release. Order matters: each step is tested before the next 
 Open, and for the owner to decide:
 
 - [x] Choose a licence: MIT
-- [ ] Run CI once on GitHub; the workflows have not run yet
-- [ ] Run the tests on real arm64 hardware; so far it is only compiled
+- [x] Run CI on GitHub
+- [x] Run the tests on real arm64 hardware

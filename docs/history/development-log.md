@@ -30,3 +30,10 @@ Times are local (UTC+5). Entries are written during the work.
 **Decisions.**
 - Writes of 8 KiB and more to standard output are not watched. A message inside such a block is missed.
 - `howcome` prints its own one-line error when a command cannot be started, as `env` does, and then the report.
+
+## 2026-12-24 Publication
+
+**Found by the first runs on GitHub.**
+- `CLONE_UNTRACED` was not removed on arm64, because the function used needs a ptrace request that arm64 kernels do not have. The tests now pass on arm64 hardware.
+- The test of the out-of-memory killer used up the runner, where systemd accepted the memory limit without enforcing it. Tests now check that a limit is in force.
+- Under a limit of processes, the Go runtime of the tracer could fail to create a thread. Threads are now created before the command starts.

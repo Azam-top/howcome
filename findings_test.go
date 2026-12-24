@@ -247,13 +247,10 @@ for i in range(9):
 		}
 	})
 	t.Run("processes", func(t *testing.T) {
-		scope := []string{"--user", "--scope", "--quiet", "-p", "TasksMax=25"}
-		if exec.Command("systemd-run", append(scope, "true")...).Run() != nil {
-			t.Skip("cannot create a control group here")
-		}
+		scope := controlGroup(t, "pids.max", "60", "-p", "TasksMax=60")
 		cmd := exec.Command("systemd-run", append(scope, binary, "--json", "python3", "-c",
-			"import subprocess; p = [subprocess.Popen(['sleep', '3']) for _ in range(30)]")...)
-		if r := run(t, cmd); !strings.Contains(r.stderr, `"too-many-processes"`) || !strings.Contains(r.stderr, "may have 25 processes") {
+			"import subprocess; p = [subprocess.Popen(['sleep', '3']) for _ in range(70)]")...)
+		if r := run(t, cmd); !strings.Contains(r.stderr, `"too-many-processes"`) || !strings.Contains(r.stderr, "may have 60 processes") {
 			t.Errorf("%+v", r)
 		}
 	})
@@ -272,6 +269,19 @@ for i in range(9):
 	t.Run("file size", func(t *testing.T) {
 		expect(t, diagnosis(t, sh(`ulimit -f 1; exec head -c 100000 /dev/zero >"$1"`, filepath.Join(t.TempDir(), "f"))), "file-size-limit", "direct")
 	})
+}
+
+// controlGroup returns arguments for systemd-run that run a command with a
+// limit. It makes sure that the limit is in force: systemd accepts it even if
+// it may not set it, and then a test would use up the machine.
+func controlGroup(t *testing.T, file, want string, properties ...string) []string {
+	t.Helper()
+	args := append([]string{"--user", "--scope", "--quiet"}, properties...)
+	out, err := exec.Command("systemd-run", append(args, "sh", "-c", `cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/$0"`, file)...).Output()
+	if err != nil || strings.TrimSpace(string(out)) != want {
+		t.Skip("cannot limit a control group here")
+	}
+	return args
 }
 
 // inNamespace runs howcome with a small file system at the directory $D.
@@ -361,11 +371,9 @@ func TestSignals(t *testing.T) {
 		}
 	})
 	t.Run("memory limit", func(t *testing.T) {
-		scope := []string{"--user", "--scope", "--quiet", "-p", "MemoryMax=30M", "-p", "MemorySwapMax=0"}
-		if exec.Command("systemd-run", append(scope, "true")...).Run() != nil {
-			t.Skip("cannot create a control group here")
-		}
-		cmd := exec.Command("systemd-run", append(scope, binary, "--json", "tail", "/dev/zero")...)
+		scope := controlGroup(t, "memory.max", "31457280", "-p", "MemoryMax=30M", "-p", "MemorySwapMax=0")
+		// The second limit protects the machine if the first should not work.
+		cmd := exec.Command("systemd-run", append(scope, "sh", "-c", `ulimit -v 2000000; exec "$@"`, "sh", binary, "--json", "tail", "/dev/zero")...)
 		if r := run(t, cmd); !strings.Contains(r.stderr, `"out-of-memory"`) || !strings.Contains(r.stderr, "limited to 30.0 MiB") {
 			t.Errorf("%+v", r)
 		}
