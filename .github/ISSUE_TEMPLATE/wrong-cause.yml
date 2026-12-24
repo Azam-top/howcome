@@ -1,0 +1,27 @@
+name: Wrong or missing cause
+description: howcome named the wrong reason, or found none where there was one
+labels: [wrong cause]
+body:
+  - type: markdown
+    attributes:
+      value: Read what you paste first. It can contain paths, user names and output of your programs.
+  - type: textarea
+    id: report
+    attributes:
+      label: Command, its output and the report
+      description: Run it with `howcome --all` if you can.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: What was the real cause?
+      description: Leave this empty if you do not know.
+  - type: input
+    id: system
+    attributes:
+      label: Version and system
+      description: Output of `howcome --version` and `uname -srm`. Is it a container or WSL?
+    validations:
+      required: true
