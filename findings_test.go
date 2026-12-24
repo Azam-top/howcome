@@ -348,7 +348,10 @@ func TestSignals(t *testing.T) {
 			t.Fatal(err)
 		}
 		var pid int
-		_, _ = fmt.Fscan(pipe, &pid)
+		if _, err := fmt.Fscan(pipe, &pid); err != nil || pid <= 1 { // 0 would mean our own process group
+			_ = cmd.Process.Kill()
+			t.Fatal(pid, err)
+		}
 		_ = unix.Kill(pid, unix.SIGKILL)
 		_ = cmd.Wait()
 		if data, _ := os.ReadFile(file); !strings.Contains(string(data), "came from outside") {
