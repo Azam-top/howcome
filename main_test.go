@@ -123,7 +123,11 @@ func start(cmd *exec.Cmd) (*bytes.Buffer, *bytes.Buffer) {
 func run(t *testing.T, cmd *exec.Cmd) result {
 	t.Helper()
 	stdout, stderr := start(cmd)
-	timer := time.AfterFunc(60*time.Second, func() { _ = cmd.Process.Kill() })
+	cmd.WaitDelay = 5 * time.Second // a process left behind may keep the pipes open
+	timer := time.AfterFunc(30*time.Second, func() {
+		t.Errorf("no end after 30 seconds: %q", cmd.Args)
+		_ = cmd.Process.Kill()
+	})
 	defer timer.Stop()
 	err := cmd.Run()
 	var exit *exec.ExitError

@@ -218,7 +218,7 @@ func TestLimits(t *testing.T) {
 	need(t, "python3")
 	t.Run("open files", func(t *testing.T) {
 		cmd := sh(`ulimit -Sn 30; python3 -c '[open("/dev/null") for _ in range(99)]'`)
-		expect(t, diagnosis(t, cmd), "too-many-open-files", "matched", "30 open at once", "It has 30 open")
+		expect(t, diagnosis(t, cmd), "too-many-open-files", "matched", "30 open at once", "most of them files in /dev")
 	})
 	t.Run("inotify", func(t *testing.T) {
 		const script = `import ctypes, os
