@@ -4,13 +4,14 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"sync/atomic"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Azam-top/howcome/internal/diagnose"
+	"github.com/Azam-top/howcome/internal/report"
 	"github.com/Azam-top/howcome/internal/tracer"
 )
 
@@ -25,6 +26,9 @@ type traceSpec struct {
 	Front    int
 	Group    int
 	Terminal bool
+	All      bool
+	JSON     bool
+	Colour   bool
 }
 
 func traceMain(args []string) int {
@@ -38,6 +42,7 @@ func traceMain(args []string) int {
 	send := func(m message) { _ = json.NewEncoder(front).Encode(m) }
 
 	var command atomic.Int64
+	diagnosis := diagnose.New(args[1], spec.All)
 	err := tracer.Trace(tracer.Config{
 		Command:  args[1:],
 		Group:    spec.Group,
@@ -51,14 +56,24 @@ func traceMain(args []string) int {
 		Continued: func() { _ = unix.Kill(spec.Front, unix.SIGCONT) },
 		Ended: func(s tracer.Status) {
 			command.Store(0)
-			send(message{Ended: &s})
+			send(message{Ended: &s, Report: write(diagnosis.Result(), spec)})
 			front.Close()
 		},
-	}, debug{})
+	}, diagnosis)
 	if err != nil {
 		send(message{Error: err.Error()})
 	}
 	return 0
+}
+
+func write(r diagnose.Result, spec traceSpec) []byte {
+	switch {
+	case !report.Wanted(r, spec.All || spec.JSON):
+		return nil
+	case spec.JSON:
+		return []byte(report.JSON(r))
+	}
+	return []byte(report.Text(r, spec.Colour))
 }
 
 // killWithFront ends the command if the front process is killed. Whoever
@@ -68,36 +83,4 @@ func killWithFront(alive int, command *atomic.Int64) {
 	if pid := command.Load(); pid != 0 {
 		_ = unix.Kill(int(pid), unix.SIGKILL)
 	}
-}
-
-type debug struct{}
-
-var out = func() *os.File {
-	if p := os.Getenv("HOWCOME_DEBUG"); p != "" {
-		f, _ := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND|unix.O_CLOEXEC, 0o600)
-		return f
-	}
-	return nil
-}()
-
-func (debug) Started(p *tracer.Process) { fmt.Fprintln(out, p.PID, "started, parent", p.Parent != nil) }
-func (debug) Execed(p *tracer.Process)  { fmt.Fprintln(out, p.PID, "exec", p.Path, p.Name) }
-func (debug) Failed(p *tracer.Process, c *tracer.Call) {
-	if out == nil {
-		return
-	}
-	fmt.Fprintf(out, "%d %s failed %s %v path=%q dir=%q p2=%q fd=%d %s addr=%+v\n", p.PID, p.Name, c.Name, c.Errno, c.Path, c.Dir, c.Path2, c.FD, c.File, c.Addr)
-}
-func (debug) Printed(p *tracer.Process, fd int, b []byte) {
-	if out == nil {
-		return
-	}
-	fmt.Fprintf(out, "%d %s printed %d %q\n", p.PID, p.Name, fd, b)
-}
-func (debug) Exiting(p *tracer.Process, s int) { fmt.Fprintln(out, p.PID, p.Name, "exiting", s) }
-func (debug) Dying(p *tracer.Process, s *tracer.Signal) {
-	fmt.Fprintf(out, "%d %s dying %+v\n", p.PID, p.Name, *s)
-}
-func (debug) Ended(p *tracer.Process, s tracer.Status) {
-	fmt.Fprintf(out, "%d %s ended %+v\n", p.PID, p.Name, s)
 }

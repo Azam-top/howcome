@@ -3,8 +3,10 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"runtime"
+	"runtime/debug"
 
 	"github.com/Azam-top/howcome/internal/tracer"
 )
@@ -21,5 +23,30 @@ func main() {
 	case tracer.LauncherName:
 		tracer.Launch(os.Args[1:])
 	}
-	os.Exit(front(os.Args[1:]))
+	o, err := parseOptions(os.Args[1:])
+	switch {
+	case err != nil:
+		fmt.Fprintf(os.Stderr, "howcome: %v\nTry: howcome --help\n", err)
+		os.Exit(exitInternal)
+	case o.help:
+		fmt.Print(usage)
+		return
+	case o.version:
+		fmt.Println("howcome", versionText())
+		return
+	}
+	os.Exit(front(o))
+}
+
+// version is set when a release is built.
+var version string
+
+func versionText() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(unknown)"
 }

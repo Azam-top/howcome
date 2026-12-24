@@ -3,11 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"unsafe"
 
@@ -26,9 +28,19 @@ type message struct {
 	Stopped bool           `json:",omitempty"` // the command was stopped by job control
 	Error   string         `json:",omitempty"`
 	Ended   *tracer.Status `json:",omitempty"`
+	Report  []byte         `json:",omitempty"` // comes with Ended
 }
 
-func front(command []string) int {
+func front(o options) int {
+	out := os.Stderr
+	if o.output != "" {
+		f, err := os.Create(o.output)
+		if err != nil {
+			return fail(err)
+		}
+		defer f.Close()
+		out = f
+	}
 	fromTracer, toFront, err := os.Pipe()
 	if err != nil {
 		return fail(err)
@@ -49,6 +61,9 @@ func front(command []string) int {
 		Front:    os.Getpid(),
 		Group:    unix.Getpgrp(),
 		Terminal: isTerminal(1) || isTerminal(2),
+		All:      o.all,
+		JSON:     o.json,
+		Colour:   isTerminal(int(out.Fd())) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb",
 	})
 	if err != nil {
 		return fail(err)
@@ -56,7 +71,7 @@ func front(command []string) int {
 	// The tracer gets a process group of its own, so that Ctrl-C and Ctrl-Z
 	// reach the command and not the tracer.
 	attr := &syscall.SysProcAttr{Setpgid: true}
-	_, err = tracer.StartSelf(tracerName, append([]string{string(spec)}, command...), attr, toFront, alive)
+	_, err = tracer.StartSelf(tracerName, append([]string{string(spec)}, o.command...), attr, toFront, alive)
 	if err != nil {
 		return fail(err)
 	}
@@ -82,6 +97,13 @@ func front(command []string) int {
 	for {
 		select {
 		case s := <-signals:
+			if s == unix.SIGCONT {
+				// Continued by name, and not together with the whole group.
+				if running != nil && isStopped(running.Pid) {
+					_ = running.Signal(s)
+				}
+				continue
+			}
 			if running != nil && meantForCommand(s) {
 				_ = running.Signal(s)
 			}
@@ -96,6 +118,9 @@ func front(command []string) int {
 			case m.Stopped:
 				_ = unix.Kill(os.Getpid(), unix.SIGSTOP)
 			case m.Ended != nil:
+				if _, err := out.Write(m.Report); err != nil && o.output != "" {
+					fmt.Fprintln(os.Stderr, "howcome: cannot write the report:", err)
+				}
 				return endLike(*m.Ended)
 			}
 		}
@@ -113,7 +138,7 @@ func fail(reason any) int {
 func catchSignals(c chan<- os.Signal) {
 	for _, s := range []os.Signal{
 		unix.SIGHUP, unix.SIGINT, unix.SIGQUIT, unix.SIGTERM, unix.SIGUSR1, unix.SIGUSR2,
-		unix.SIGALRM, unix.SIGWINCH, unix.SIGTSTP, unix.SIGTTIN, unix.SIGTTOU,
+		unix.SIGALRM, unix.SIGWINCH, unix.SIGTSTP, unix.SIGTTIN, unix.SIGTTOU, unix.SIGPIPE, unix.SIGCONT,
 	} {
 		if !signal.Ignored(s) {
 			signal.Notify(c, s)
@@ -126,7 +151,7 @@ func catchSignals(c chan<- os.Signal) {
 // has received it already.
 func meantForCommand(s os.Signal) bool {
 	switch s {
-	case unix.SIGTTIN, unix.SIGTTOU:
+	case unix.SIGTTIN, unix.SIGTTOU, unix.SIGPIPE:
 		return false
 	case unix.SIGINT, unix.SIGQUIT, unix.SIGTSTP, unix.SIGWINCH:
 		return !inForeground()
@@ -142,6 +167,14 @@ func inForeground() bool {
 	defer tty.Close()
 	group, err := unix.IoctlGetInt(int(tty.Fd()), unix.TIOCGPGRP)
 	return err == nil && group == unix.Getpgrp()
+}
+
+// isStopped reports whether a process is stopped. The state follows the name,
+// which is in parentheses and may itself contain any character.
+func isStopped(pid int) bool {
+	stat, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	i := bytes.LastIndexByte(stat, ')')
+	return i >= 0 && i+2 < len(stat) && (stat[i+2] == 'T' || stat[i+2] == 't')
 }
 
 func isTerminal(fd int) bool {
