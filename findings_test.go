@@ -48,6 +48,8 @@ func TestPaths(t *testing.T) {
 		{"touch fixed/new", "permission-denied", false, []string{"write access to the directory " + dir + "/fixed"}},
 		{"mkdir fixed/new", "permission-denied", false, []string{"write access to the directory"}},
 		{"tar cf fixed/x.tar file", "permission-denied", false, []string{"write access to the directory"}},
+		{"mkdir -p full/child && rmdir full", "directory-not-empty", true, []string{"child"}},
+		{"cat " + strings.Repeat("x", 256), "name-too-long", true, []string{"longest part 256"}},
 		{"rmdir .", "", true, nil},
 		{"rmdir closed/..", "", false, nil},
 		{"rm /etc/passwd </dev/null", "permission-denied", false, []string{"/etc"}},
